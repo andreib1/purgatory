@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
+      - name: Regenerate icons
+        run: python3 icons/make_icons.py
+
+      - name: Install web-ext
+        run: npm install -g web-ext
+
+      - name: Determine version
+        id: version
+        run: |
+          MANIFEST_VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$TAG_VERSION" != "$MANIFEST_VERSION" ]; then
+              echo "::error::Tag v$TAG_VERSION does not match manifest version $MANIFEST_VERSION"
+              exit 1
+            fi
+          fi
+          echo "version=$MANIFEST_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Lint
+        run: web-ext lint --source-dir .
+
+      - name: Build
+        run: web-ext build --source-dir . --artifacts-dir dist
+
+      - name: Rename artifact
+        run: mv dist/*.zip "purgatory-${{ steps.version.outputs.version }}.zip"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: purgatory-${{ steps.version.outputs.version }}
+          path: purgatory-*.zip
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: purgatory-*.zip
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+  sign-amo:
+    # Optional: enables unlisted AMO signing. Requires repo secrets
+    # AMO_JWT_ISSUER and AMO_JWT_SECRET (from addons.mozilla.org API keys).
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      HAS_AMO_SECRETS: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Skip if no AMO secrets
+        if: env.HAS_AMO_SECRETS != 'true'
+        run: echo "No AMO API credentials configured — skipping signing."
+
+      - name: Sign with AMO
+        if: env.HAS_AMO_SECRETS == 'true'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          npm install -g web-ext
+          VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
+          web-ext sign \
+            --channel unlisted \
+            --source-dir . \
+            --artifacts-dir signed
+          echo "Signed XPI: $(ls signed)"
