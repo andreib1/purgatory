@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Purgatory</h1>
+    <button id="purge-now" title="Destroy persistent data for all non-whitelisted sites now">Purge now</button>
+  </header>
+
+  <div id="caution" class="caution">
+    CAUTION &mdash; destroys site data (cookies, localStorage, IndexedDB,
+    service workers) for every non-whitelisted site at browser startup.
+    Whitelist anything you want to keep.
+  </div>
+
+  <div id="first-run" class="caution first-run" hidden>
+    <strong>First run:</strong> nothing is deleted yet. Browse normally,
+    whitelist what you want to keep, then the first restart purges the rest.
+    <button id="dismiss-first-run" aria-label="Dismiss">&times;</button>
+  </div>
+
+  <p id="hint">Sites with persistent data. Toggle to whitelist.</p>
+  <ul id="site-list" aria-live="polite"></ul>
+
+  <script src="popup.js"></script>
+</body>
+</html>
