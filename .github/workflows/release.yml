@@ -62,10 +62,14 @@ jobs:
           name: purgatory-${{ steps.version.outputs.version }}
           path: purgatory-*.zip
 
+      # Releases are created for tag pushes AND manual runs; the version
+      # guard above keeps tagged runs honest, and manual runs simply
+      # release whatever the manifest says it is.
       - name: Create GitHub release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.version }}
           files: purgatory-*.zip
           generate_release_notes: true
           fail_on_unmatched_files: true
@@ -73,7 +77,7 @@ jobs:
   sign-amo:
     # Optional: enables unlisted AMO signing. Requires repo secrets
     # AMO_JWT_ISSUER and AMO_JWT_SECRET (from addons.mozilla.org API keys).
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     env:
