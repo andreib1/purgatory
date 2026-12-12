@@ -1,0 +1,44 @@
+{
+  "manifest_version": 2,
+  "name": "Purgatory",
+  "version": "0.3.0",
+  "description": "Destroys persistent site data on browser restart unless a site is whitelisted. Container-aware.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "purgatory@bash.guru",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "permissions": [
+    "cookies",
+    "browsingData",
+    "storage",
+    "webRequest",
+    "tabs",
+    "contextualIdentities"
+  ],
+  "host_permissions": [],
+  "background": {
+    "scripts": ["src/background.js"],
+    "persistent": false
+  },
+  "browser_action": {
+    "default_popup": "ui/popup.html",
+    "default_title": "Purgatory",
+    "default_icon": {
+      "16": "icons/purgatory-16.png",
+      "32": "icons/purgatory-32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/purgatory-16.png",
+    "32": "icons/purgatory-32.png",
+    "128": "icons/purgatory-128.png"
+  }
+}
